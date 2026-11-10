@@ -5,6 +5,7 @@ import { graphics } from 'companion-module-utils'
 import paramFuncs from './paramFuncs.js'
 import feedbackFuncs from './feedbacks.js'
 import varFuncs from './variables.js'
+import { customFaderActions, customFaderFeedbacks } from './customFader.js'
 import type {
 	RcpCommand,
 	YamahaActionDefinitionDraft,
@@ -417,6 +418,9 @@ const actionFuncs = {
 				}
 			},
 		}
+
+		Object.assign(commands, customFaderActions(instance))
+		Object.assign(feedbacks, customFaderFeedbacks(instance))
 
 		instance.setActionDefinitions(commands as YamahaActionDefinitions)
 		instance.setFeedbackDefinitions(feedbacks)

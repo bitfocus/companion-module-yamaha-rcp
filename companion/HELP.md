@@ -31,3 +31,9 @@ Note that this module only works to connected hardware. It does not work with th
 **DYNAMIC CHANNEL PARAMETERS**
 
 > If you add color feedback for a button, (e.g. InCh/Label/Color or DCA/Label/Color), the module will pull the color from the matching channel and change the button color accordingly.
+
+**CUSTOM FADER BANKS** (CL/QL)
+
+> The **Custom Fader** actions and feedbacks follow whatever is assigned to a custom fader on the console, so buttons stay in sync when the bank changes. Choose the section, bank and fader position; the module works out which channel (input, stereo input, mix, matrix, DCA or stereo master) is there.
+
+> The **Custom Fader Bank** presets come in pairs for each fader, both coloured like the channel and greyed out when it is off: **Custom Fader On** shows the channel name and ON/OFF and toggles it when pressed, and **Custom Fader Level** shows the name and level and adjusts the level with an encoder.

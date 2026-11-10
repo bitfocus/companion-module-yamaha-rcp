@@ -8,6 +8,7 @@ import type {
 	CompanionLayeredButtonPresetDefinition,
 	CompanionOptionValues,
 	CompanionPresetDefinitions,
+	CompanionSimplePresetDefinition,
 	CompanionVariableValues,
 	InstanceBase,
 	InstanceTypes,
@@ -38,6 +39,9 @@ export type YamahaActionOptions = CompanionOptionValues & {
 	padding?: number
 	meterVal1?: string
 	meterVal2?: string
+	section?: string
+	bank?: string | number
+	fader?: string | number
 }
 
 export type YamahaInstanceTypes = Omit<InstanceTypes, 'config' | 'actions' | 'feedbacks' | 'variables'> & {
@@ -68,6 +72,7 @@ export type YamahaActionDefinitions = Record<string, YamahaActionDefinition>
 export type YamahaFeedbackDefinition = CompanionFeedbackDefinition<CompanionFeedbackSchema<YamahaActionOptions>>
 export type YamahaFeedbackDefinitions = Record<string, YamahaFeedbackDefinition>
 export type YamahaPresetDefinition = CompanionLayeredButtonPresetDefinition<YamahaInstanceTypes>
+export type YamahaSimplePresetDefinition = CompanionSimplePresetDefinition<YamahaInstanceTypes>
 export type YamahaPresetDefinitions = CompanionPresetDefinitions<YamahaInstanceTypes>
 export type YamahaRecordedAction = CompanionRecordedAction
 
