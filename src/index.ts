@@ -10,6 +10,8 @@ import actionFuncs from './actions.js'
 import { createPresets } from './presets.js'
 import varFuncs from './variables.js'
 import upgradeScripts from './upgrade.js'
+import { customFaderFeedbacksFor } from './channels.js'
+import { logCustomFaderAssignment, logCustomFaderConsoleError } from './customFader.js'
 import type {
 	RcpCommand,
 	RcpMessage,
@@ -220,6 +222,7 @@ export default class instance extends InstanceBase<YamahaInstanceTypes> {
 						continue
 					}
 					this.log('debug', `Received: '${line}'`)
+					if (line.startsWith('ERROR')) logCustomFaderConsoleError(this, line)
 					receivedCmds = paramFuncs.parseData(line) // Break out the parameters
 
 					for (let i = 0; i < receivedCmds.length; i++) {
@@ -416,7 +419,8 @@ export default class instance extends InstanceBase<YamahaInstanceTypes> {
 		if (this.dataStore[dsAddr][dsX][dsY] != cmd.Val) {
 			this.dataStore[dsAddr][dsX][dsY] = cmd.Val
 			const feedbackId = dsAddr.replace(/:/g, '_')
-			this.checkFeedbacks(feedbackId, `${feedbackId}_Value`) // Update boolean and value feedbacks
+			this.checkFeedbacks(feedbackId, `${feedbackId}_Value`, ...customFaderFeedbacksFor(dsAddr)) // Update boolean and value feedbacks
+			logCustomFaderAssignment(this, cmd)
 		}
 	}
 
