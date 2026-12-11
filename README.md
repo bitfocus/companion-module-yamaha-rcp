@@ -25,7 +25,11 @@ _Andrew Broughton_
 
 **REVISION HISTORY**
 
-### 4.0.1
+### 4.0.2
+
+- Add Custom Layer operations
+
+#### 4.0.1
 
 - Upgrade to API 2.1 for compatibility with Companion v5+
 - Support DM7 & DM5 v2
