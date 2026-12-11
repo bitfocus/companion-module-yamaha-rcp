@@ -1,7 +1,16 @@
 import { combineRgb } from '@companion-module/base'
 import type { CompanionPresetGroup, CompanionPresetSection, SomeButtonGraphicsElement } from '@companion-module/base'
 
-import type { RcpCommand, YamahaInstance, YamahaInstanceTypes, YamahaPresetDefinition } from './types.js'
+import rcpNames from '../rcpNames.json' with { type: 'json' }
+import { CUSTOM_FADER_ACTION, CUSTOM_FADER_FEEDBACK } from './channels.js'
+import { CUSTOM_FADER_OFF_STYLE, getCustomFaderSections } from './customFader.js'
+import type {
+	RcpCommand,
+	YamahaInstance,
+	YamahaInstanceTypes,
+	YamahaPresetDefinition,
+	YamahaSimplePresetDefinition,
+} from './types.js'
 
 export function createPresets(instance: YamahaInstance): void {
 	const meterCmds = globalThis.rcpCommands
@@ -183,5 +192,104 @@ export function createPresets(instance: YamahaInstance): void {
 		}
 	}
 
+	addCustomFaderPresets(instance, presetStructure)
+
 	instance.setPresetDefinitions(presetStructure, instance.rcpPresets)
+}
+
+// Two templates per custom fader section, each dropped on a page once per fader so every button follows its slot. On/off
+// and level are separate buttons because pressing a button is what selects it for the encoder.
+function addCustomFaderPresets(
+	instance: YamahaInstance,
+	presetStructure: CompanionPresetSection<YamahaInstanceTypes>[],
+): void {
+	const sections = getCustomFaderSections()
+	if (sections.length == 0) return
+
+	const groups: CompanionPresetGroup<YamahaInstanceTypes>[] = []
+	for (const section of sections) {
+		const baseId = `custom-fader-${section.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+		const slot = {
+			section: section.id,
+			bank: { isExpression: true as const, value: '$(local:Bank)' },
+			fader: { isExpression: true as const, value: '$(local:Fader)' },
+		}
+		const nudge = (dB: number) => [
+			{ actionId: CUSTOM_FADER_ACTION.Level, options: { ...slot, Val: String(dB), Rel: true } },
+		]
+		const slotPreset = (
+			name: string,
+			text: string,
+			steps: YamahaSimplePresetDefinition['steps'],
+		): YamahaSimplePresetDefinition => ({
+			type: 'simple',
+			name,
+			keywords: ['custom', 'fader', 'bank', 'layer', 'channel'],
+			style: { text, size: 'auto', color: combineRgb(255, 255, 255), bgcolor: combineRgb(0, 0, 0) },
+			steps,
+			feedbacks: [
+				// One entry per console colour, as simple presets can't take a colour straight from a value
+				...rcpNames.chColors
+					.filter((c) => rcpNames.chColorRGB[c.id] && c.id != 'Off')
+					.map((c) => ({
+						feedbackId: CUSTOM_FADER_FEEDBACK.Color,
+						options: { ...slot, Val: c.id },
+						style: { color: rcpNames.chColorRGB[c.id].color, bgcolor: rcpNames.chColorRGB[c.id].bgcolor },
+					})),
+				{
+					feedbackId: CUSTOM_FADER_FEEDBACK.On,
+					options: { ...slot, Val: 0 },
+					style: CUSTOM_FADER_OFF_STYLE,
+				},
+			],
+			localVariables: [
+				{
+					variableType: 'simple',
+					variableName: 'Bank',
+					startupValue: 1,
+					headline: section.banks > 1 ? `Custom bank (1-${section.banks})` : 'Not used for this section',
+				},
+				{
+					variableType: 'simple',
+					variableName: 'Fader',
+					startupValue: 1,
+					headline: `Fader position in the bank (1-${section.faders})`,
+				},
+				{ variableType: 'feedback', variableName: 'Name', feedbackId: CUSTOM_FADER_FEEDBACK.Name, options: slot },
+				{ variableType: 'feedback', variableName: 'Level', feedbackId: CUSTOM_FADER_FEEDBACK.Level, options: slot },
+				{ variableType: 'feedback', variableName: 'State', feedbackId: CUSTOM_FADER_FEEDBACK.State, options: slot },
+			],
+		})
+		const presets = [
+			{
+				kind: 'On',
+				description: 'Shows whatever channel is on this custom fader. Press to turn it on or off.',
+				text: '$(local:Name)\\n$(local:State)',
+				steps: [{ down: [{ actionId: CUSTOM_FADER_ACTION.On, options: { ...slot, Val: 'Toggle' } }], up: [] }],
+			},
+			{
+				kind: 'Level',
+				description: 'Shows the level of whatever channel is on this custom fader. Turn the encoder to adjust it.',
+				text: '$(local:Name)\\n$(local:Level)',
+				steps: [{ down: [], up: [], rotate_left: nudge(-1), rotate_right: nudge(1) }],
+			},
+		]
+
+		for (const { kind, description, text, steps } of presets) {
+			const id = `${baseId}-${kind.toLowerCase()}`
+			const name = `Custom Fader ${kind} - ${section.label}`
+			instance.rcpPresets[id] = slotPreset(name, text, steps)
+			groups.push({
+				id: `${id}-group`,
+				type: 'template',
+				name,
+				description,
+				presetId: id,
+				templateVariableName: 'Fader',
+				templateValues: Array.from({ length: section.faders }, (_, i) => ({ name: `Fader ${i + 1}`, value: i + 1 })),
+			})
+		}
+	}
+
+	presetStructure.push({ id: 'custom-faders', name: 'Custom Fader Bank', definitions: groups })
 }
