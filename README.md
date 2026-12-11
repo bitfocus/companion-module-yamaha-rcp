@@ -1,4 +1,4 @@
-## Yamaha Remote Control Protocol v4.0.1 - for Companion v5
+## Yamaha Remote Control Protocol v4.0.2 - for Companion v5
 
 **Available for the following Yamaha Pro Audio Devices**
 
