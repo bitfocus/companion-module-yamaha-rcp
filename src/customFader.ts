@@ -29,16 +29,15 @@ interface ResolvedSlot {
 
 const UNRESOLVED: ResolvedSlot = { source: undefined, channel: undefined, label: undefined }
 
-// Diagnostics for the client test build, aimed at what is still unverified on real hardware. Downgrade to debug or
-// remove before the upstream PR.
+// Debug diagnostics for what is hard to see from the UI: assignments as they arrive, and slots that can't be resolved
 const LOG = '[CustomFader]'
 const loggedOnce = new Set<string>()
 let lastRequestAt = 0 // when a custom fader value was last missing (and so requested), to attribute console errors
 
-function logOnce(instance: YamahaInstance, level: 'info' | 'warn', key: string, message: string) {
+function logOnce(instance: YamahaInstance, key: string, message: string) {
 	if (loggedOnce.has(key)) return
 	loggedOnce.add(key)
-	instance.log(level, `${LOG} ${message}`)
+	instance.log('debug', `${LOG} ${message}`)
 }
 
 function slotLabel(section: CustomFaderSection, bank: number, fader: number) {
@@ -56,7 +55,7 @@ export function logCustomFaderAssignment(instance: YamahaInstance, cmd: RcpMessa
 			: (cmd as RcpMessage).Status == 'NOTIFY'
 				? 'console change'
 				: 'requested'
-	instance.log('info', `${LOG} ${slotLabel(section, Number(cmd.X), Number(cmd.Y))} = "${cmd.Val}" (${origin})`)
+	instance.log('debug', `${LOG} ${slotLabel(section, Number(cmd.X), Number(cmd.Y))} = "${cmd.Val}" (${origin})`)
 }
 
 /** The console's ERROR replies don't say which request failed, so only flag them while custom fader values are pending. */
@@ -64,7 +63,6 @@ export function logCustomFaderConsoleError(instance: YamahaInstance, line: strin
 	if (Date.now() - lastRequestAt > 2000) return
 	logOnce(
 		instance,
-		'warn',
 		`error ${line}`,
 		`console replied "${line}" while custom fader values were being requested. If custom fader buttons stay blank, check their section matches this console (CL or QL)`,
 	)
@@ -119,7 +117,7 @@ function slotOptions(sections: CustomFaderSection[]): YamahaInputField[] {
 function resolveSlot(instance: YamahaInstance, options: YamahaActionOptions): ResolvedSlot {
 	const section = getCustomFaderSections().find((s) => s.id == options.section)
 	if (!section) {
-		logOnce(instance, 'warn', `section ${options.section}`, `unknown section "${options.section}"`)
+		logOnce(instance, `section ${options.section}`, `unknown section "${options.section}"`)
 		return UNRESOLVED
 	}
 
@@ -128,7 +126,6 @@ function resolveSlot(instance: YamahaInstance, options: YamahaActionOptions): Re
 	if (!(bank >= 0 && bank < section.banks && fader >= 0 && fader < section.faders)) {
 		logOnce(
 			instance,
-			'warn',
 			`range ${section.id} ${options.bank} ${options.fader}`,
 			`${section.label} has no bank "${options.bank}" fader "${options.fader}" (banks 1-${section.banks}, faders 1-${section.faders})`,
 		)
@@ -143,7 +140,7 @@ function resolveSlot(instance: YamahaInstance, options: YamahaActionOptions): Re
 	const label = slotLabel(section, bank, fader)
 	const channel = parseChannelSource(source)
 	if (channel === undefined && !NON_CHANNEL_SOURCES.has(String(source).trim().toUpperCase())) {
-		logOnce(instance, 'warn', `source ${source}`, `${label} is "${source}", which isn't a channel the module knows`)
+		logOnce(instance, `source ${source}`, `${label} is "${source}", which isn't a channel the module knows`)
 	}
 	return { source: String(source), channel, label }
 }
@@ -152,12 +149,7 @@ function channelCmd(instance: YamahaInstance, channel: ChannelRef, param: Channe
 	const address = channelAddress(channel, param)
 	const rcpCmd = lookups().byAddress.get(address)
 	if (rcpCmd === undefined || channel.index < 0 || channel.index >= Number(rcpCmd.X)) {
-		logOnce(
-			instance,
-			'warn',
-			`param ${address} ${channel.index}`,
-			`no ${address} parameter for channel ${channel.index + 1}`,
-		)
+		logOnce(instance, `param ${address} ${channel.index}`, `no ${address} parameter for channel ${channel.index + 1}`)
 		return undefined
 	}
 	return rcpCmd
@@ -186,13 +178,13 @@ export function customFaderActions(instance: YamahaInstance): Record<string, Yam
 		const { source, channel, label } = resolveSlot(instance, options)
 		if (source === undefined) {
 			instance.log(
-				'warn',
+				'debug',
 				`${LOG} pressed, but this fader's assignment isn't known yet (not received from the console, or the slot is invalid)`,
 			)
 			return
 		}
 		if (channel === undefined) {
-			instance.log('info', `${LOG} ${label} is "${source}", nothing to control`)
+			instance.log('debug', `${LOG} ${label} is "${source}", nothing to control`)
 			return
 		}
 		const rcpCmd = channelCmd(instance, channel, param)
