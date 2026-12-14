@@ -25,7 +25,7 @@ _Andrew Broughton_
 
 **REVISION HISTORY**
 
-### 4.0.2
+### 4.1.0
 
 - Add Custom Layer operations
 
